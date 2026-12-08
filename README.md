@@ -1,65 +1,49 @@
-# Example Voting App
 
-A simple distributed application running across multiple Docker containers.
+---
 
-## Getting started
+## Assessment CI - Vote Docker Image Smoke Test
 
-Download [Docker Desktop](https://www.docker.com/products/docker-desktop) for Mac or Windows. [Docker Compose](https://docs.docker.com/compose) will be automatically installed. On Linux, make sure you have the latest version of [Compose](https://docs.docker.com/compose/install/).
+### Purpose
 
-This solution uses Python, Node.js, .NET, with Redis for messaging and Postgres for storage.
+This GitHub Actions workflow verifies that the Vote application Docker image builds successfully, starts correctly, and serves its root page.
 
-Run in this directory to build and run the app:
+### What the workflow checks
 
-```shell
-docker compose up
+1. Checks out the proposed pull request code.
+2. Builds the existing `./vote/Dockerfile` using `./vote` as the build context.
+3. Starts a container from the built image.
+4. Maps host port 8080 to container port 80.
+5. Sends an HTTP GET request to `/`.
+6. Retries for up to approximately 60 seconds, requiring HTTP 200.
+7. Captures container logs on failure and removes the test container.
+
+### How to rerun
+
+Open a pull request or push another commit to the pull request branch to trigger the workflow.
+
+To manually test locally from the repository root:
+
+```bash
+docker build -t vote-smoke-test:ci -f ./vote/Dockerfile ./vote
+
+docker run -d --name vote-smoke-test -p 8080:80 vote-smoke-test:ci
+
+curl -i http://localhost:8080/
+
+docker logs vote-smoke-test
+
+docker rm -f vote-smoke-test
 ```
 
-The `vote` app will be running at [http://localhost:8080](http://localhost:8080), and the `results` will be at [http://localhost:8081](http://localhost:8081).
+### Limitation
 
-Alternately, if you want to run it on a [Docker Swarm](https://docs.docker.com/engine/swarm/), first make sure you have a swarm. If you don't, run:
+The smoke test only verifies that the Vote application starts and serves its root page with HTTP 200. It does not test vote submission, Redis connectivity, or the complete application stack.
 
-```shell
-docker swarm init
-```
+### Assessment details
 
-Once you have your swarm, in this directory run:
-
-```shell
-docker stack deploy --compose-file docker-stack.yml vote
-```
-
-## Run the app in Kubernetes
-
-The folder k8s-specifications contains the YAML specifications of the Voting App's services.
-
-Run the following command to create the deployments and services. Note it will create these resources in your current namespace (`default` if you haven't changed it.)
-
-```shell
-kubectl create -f k8s-specifications/
-```
-
-The `vote` web app is then available on port 31000 on each host of the cluster, the `result` web app is available on port 31001.
-
-To remove them, run:
-
-```shell
-kubectl delete -f k8s-specifications/
-```
-
-## Architecture
-
-![Architecture diagram](architecture.excalidraw.png)
-
-* A front-end web app in [Python](/vote) which lets you vote between two options
-* A [Redis](https://hub.docker.com/_/redis/) which collects new votes
-* A [.NET](/worker/) worker which consumes votes and stores them in…
-* A [Postgres](https://hub.docker.com/_/postgres/) database backed by a Docker volume
-* A [Node.js](/result) web app which shows the results of the voting in real time
-
-## Notes
-
-The voting application only accepts one vote per client browser. It does not register additional votes if a vote has already been submitted from a client.
-
-This isn't an example of a properly architected perfectly designed distributed app... it's just a simple
-example of the various types of pieces and languages you might see (queues, persistent data, etc), and how to
-deal with them in Docker at a basic level.
+- Baseline commit: `63e9150ca17af4ed05880d4245e486481f73fcb4`
+- Workflow implementation commit: `c29fd30`
+- Runner: GitHub-hosted `ubuntu-24.04`
+- Git version (local): `2.52.0.windows.1`
+- Docker version: Record the version from the GitHub Actions logs.
+- Smoke test result: HTTP 200 - Passed
